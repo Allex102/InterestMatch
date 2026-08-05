@@ -1,0 +1,15 @@
+gitignore
+
+/interest_match/.venv/
+
+.idea/
+
+.git/
+
+__pycache__/
+*.pyc
+*.pyo
+.gigacode/
+/interest_match/.env
+/interest_match/.env.docker
+/interest_match/.env.ci

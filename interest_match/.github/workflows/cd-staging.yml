@@ -1,0 +1,54 @@
+name: Deploy to Staging
+
+on:
+  push:
+    branches: [ develop ]
+
+jobs:
+  deploy:
+    name: 🚀 Deploy to Staging
+    runs-on: ubuntu-latest
+    environment: staging
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.STAGING_HOST }}
+          username: ${{ secrets.STAGING_USER }}
+          key: ${{ secrets.STAGING_SSH_KEY }}
+          script: |
+            cd /opt/project-staging
+            
+            # Загрузить новые образы
+            docker compose -f docker-compose.prod.yml pull
+            
+            # Подготовить .env
+            echo "${{ secrets.STAGING_ENV }}" > .env
+            
+            # Запустить миграции (если есть)
+            docker compose -f docker-compose.prod.yml run --rm migrate || true
+            
+            # Перезапустить сервисы (без простоя)
+            docker compose -f docker-compose.prod.yml up -d --remove-orphans
+            
+            # Проверить здоровье
+            sleep 5
+            curl -f http://localhost:8080/health || exit 1
+            
+            # Очистить старые образы
+            docker system prune -f
+
+      - name: Notify success
+        if: success()
+        run: |
+          echo "✅ Staging deployed successfully!"
+          # Можно отправить в Slack/Telegram
+
+      - name: Notify failure
+        if: failure()
+        run: |
+          echo "❌ Staging deployment failed!"
+          # Отправить алерт
